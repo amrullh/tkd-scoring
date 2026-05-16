@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TKD Controller</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --blue: #0055EE;
+    --blue-l: #3388FF;
+    --blue-bg: rgba(0,70,200,0.15);
+    --red: #EE0022;
+    --red-l: #FF4455;
+    --red-bg: rgba(200,0,30,0.15);
+    --gold: #FFD700;
+    --warn: #FF8800;
+    --foul: #FF3300;
+    --bg: #050A14;
+    --bg2: #0A1428;
+    --panel: rgba(15,25,50,0.9);
+    --border: rgba(80,120,220,0.2);
+    --text: #E0ECFF;
+    --green: #00CC66;
+    --muted: rgba(180,200,240,0.4);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  /* HEADER */
+  .header {
+    background: rgba(10,20,40,0.95);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:100;
+    backdrop-filter: blur(10px);
+  }
+  .header-title { font-family:'Bebas Neue'; font-size:20px; color:var(--gold); letter-spacing:3px; }
+  .conn-badge {
+    display:flex; align-items:center; gap:6px;
+    font-family:'Share Tech Mono'; font-size:10px; color:var(--muted);
+  }
+  .conn-dot { width:7px; height:7px; border-radius:50%; background:#FF4444; transition:all 0.3s; }
+  .conn-dot.on { background:var(--green); box-shadow:0 0 8px var(--green); }
+
+  /* SETUP PANEL */
+  .setup-panel {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px;
+  }
+  .setup-title {
+    font-size:11px; letter-spacing:3px; color:var(--muted);
+    font-weight:700; margin-bottom:10px;
+  }
+  .setup-ip-row {
+    display:flex; gap:8px; align-items:center;
+  }
+  .ip-input {
+    flex:1; background:rgba(0,30,80,0.5); border:1px solid var(--border);
+    border-radius:8px; padding:10px 14px;
+    color: var(--text); font-family:'Share Tech Mono'; font-size:14px;
+    outline:none;
+  }
+  .ip-input:focus { border-color:rgba(80,150,255,0.5); }
+  .btn-connect {
+    padding:10px 18px; border-radius:8px;
+    background:var(--blue); border:none; color:#fff;
+    font-family:'Rajdhani'; font-size:15px; font-weight:700;
+    cursor:pointer; transition:all 0.2s; letter-spacing:1px;
+  }
+  .btn-connect:active { transform:scale(0.96); background:var(--blue-l); }
+
+  /* TABS */
+  .tabs {
+    display:flex; background:rgba(5,10,20,0.8);
+    border-bottom:1px solid var(--border);
+    position:sticky; top:57px; z-index:99;
+  }
+  .tab {
+    flex:1; padding:11px 4px; text-align:center;
+    font-size:11px; font-weight:700; letter-spacing:2px;
+    color:var(--muted); cursor:pointer;
+    border-bottom:2px solid transparent;
+    transition:all 0.2s;
+    text-transform:uppercase;
+  }
+  .tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+
+  .tab-content { display:none; padding:16px; }
+  .tab-content.active { display:block; }
+
+  /* SCORE HEADER */
+  .score-header {
+    display:grid; grid-template-columns:1fr auto 1fr;
+    gap:8px; margin-bottom:16px;
+    align-items:center;
+  }
+  .score-box {
+    padding:14px;
+    border-radius:10px;
+    text-align:center;
+  }
+  .score-box.blue-box {
+    background:var(--blue-bg);
+    border:1px solid rgba(0,100,255,0.3);
+  }
+  .score-box.red-box {
+    background:var(--red-bg);
+    border:1px solid rgba(255,20,40,0.3);
+    text-align:right;
+  }
+  .score-label { font-size:10px; letter-spacing:2px; color:var(--muted); margin-bottom:2px; }
+  .score-big { font-family:'Bebas Neue'; font-size:52px; line-height:1; color:#fff; }
+  .score-box.blue-box .score-big { color:var(--blue-l); }
+  .score-box.red-box .score-big { color:var(--red-l); }
+  .score-name { font-size:12px; font-weight:700; letter-spacing:1px; color:rgba(220,235,255,0.7); }
+
+  .vs-mid { font-family:'Bebas Neue'; font-size:24px; color:var(--gold); text-align:center; }
+
+  /* TIMER DISPLAY (readonly) */
+  .timer-readonly {
+    text-align:center; margin-bottom:16px;
+    background:rgba(0,20,60,0.4); border:1px solid var(--border);
+    border-radius:10px; padding:12px;
+  }
+  .timer-big { font-family:'Bebas Neue'; font-size:56px; color:#fff; letter-spacing:3px; }
+  .timer-info { font-size:11px; letter-spacing:2px; color:var(--muted); margin-top:2px; }
+
+  /* SECTION LABELS */
+  .section-label {
+    font-size:11px; font-weight:700; letter-spacing:3px;
+    color:var(--muted); margin:14px 0 8px;
+    text-transform:uppercase;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* TECHNIQUE BUTTONS GRID */
+  .tech-grid {
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+
+  .tech-btn {
+    padding:0; border:none; border-radius:10px;
+    cursor:pointer; transition:all 0.15s;
+    display:flex; flex-direction:column;
+    overflow:hidden; position:relative;
+  }
+  .tech-btn:active { transform:scale(0.95); }
+
+  .tech-btn-inner {
+    padding:13px 10px;
+    display:flex; flex-direction:column; align-items:center;
+    gap:4px;
+  }
+  .tech-icon { font-size:26px; }
+  .tech-name { font-family:'Bebas Neue'; font-size:16px; letter-spacing:1px; }
+  .tech-pts {
+    font-family:'Share Tech Mono'; font-size:20px; font-weight:700;
+    line-height:1;
+  }
+  .tech-sub { font-size:10px; letter-spacing:1px; color:rgba(255,255,255,0.5); }
+
+  /* Blue tech buttons */
+  .tech-btn.blue-tech { background:var(--blue-bg); border:1px solid rgba(0,100,255,0.3); }
+  .tech-btn.blue-tech .tech-pts { color:var(--blue-l); }
+  .tech-btn.blue-tech:active { background:rgba(0,80,200,0.3); border-color:var(--blue-l); }
+
+  /* Red tech buttons */
+  .tech-btn.red-tech { background:var(--red-bg); border:1px solid rgba(255,20,40,0.3); }
+  .tech-btn.red-tech .tech-pts { color:var(--red-l); }
+  .tech-btn.red-tech:active { background:rgba(200,0,20,0.3); border-color:var(--red-l); }
+
+  /* WARNINGS SECTION */
+  .warn-grid {
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+
+  .warn-btn {
+    padding:12px 10px; border:none; border-radius:10px;
+    cursor:pointer; display:flex; flex-direction:column; align-items:center;
+    gap:4px; transition:all 0.15s;
+  }
+  .warn-btn:active { transform:scale(0.95); }
+
+  .warn-btn.kyonggo-blue { background:rgba(255,180,0,0.1); border:1px solid rgba(255,180,0,0.3); }
+  .warn-btn.kyonggo-red { background:rgba(255,180,0,0.1); border:1px solid rgba(255,180,0,0.3); }
+  .warn-btn.undo-blue { background:rgba(80,80,80,0.2); border:1px solid rgba(150,150,150,0.2); }
+  .warn-btn.undo-red { background:rgba(80,80,80,0.2); border:1px solid rgba(150,150,150,0.2); }
+
+  .warn-icon { font-size:22px; }
+  .warn-name { font-family:'Bebas Neue'; font-size:13px; letter-spacing:1px; color:rgba(220,235,255,0.8); }
+  .warn-sub { font-size:9px; color:var(--muted); text-align:center; }
+
+  /* WARNING STATUS */
+  .warn-status {
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:8px; margin-bottom:10px;
+  }
+  .warn-status-box {
+    padding:10px; border-radius:8px;
+    background:rgba(0,20,60,0.4); border:1px solid var(--border);
+  }
+  .warn-status-title { font-size:10px; letter-spacing:2px; color:var(--muted); margin-bottom:6px; }
+  .warn-dots-row { display:flex; gap:4px; }
+  .w-sm-dot {
+    width:22px; height:22px; border-radius:50%;
+    border:2px solid rgba(200,220,255,0.2);
+    display:flex; align-items:center; justify-content:center;
+    font-size:8px; font-weight:700; color:rgba(200,220,255,0.2);
+  }
+  .w-sm-dot.y { background:var(--warn); border-color:var(--warn); color:#000; box-shadow:0 0 8px var(--warn); }
+  .w-sm-dot.r { background:var(--foul); border-color:var(--foul); color:#fff; box-shadow:0 0 8px var(--foul); }
+  .gamjeom-count { font-family:'Bebas Neue'; font-size:22px; color:var(--foul); }
+
+  /* TIMER CONTROLS */
+  .timer-controls {
+    display:grid; grid-template-columns:1fr 1fr 1fr;
+    gap:8px; margin-bottom:12px;
+  }
+  .timer-btn {
+    padding:16px 8px; border:none; border-radius:10px;
+    cursor:pointer; font-family:'Bebas Neue'; font-size:18px;
+    letter-spacing:1px; transition:all 0.15s; display:flex;
+    flex-direction:column; align-items:center; gap:3px;
+  }
+  .timer-btn:active { transform:scale(0.95); }
+  .timer-btn.start { background:rgba(0,180,80,0.2); border:1px solid rgba(0,200,80,0.4); color:var(--green); }
+  .timer-btn.stop { background:rgba(200,80,0,0.2); border:1px solid rgba(255,100,0,0.4); color:#FF8844; }
+  .timer-btn.reset { background:rgba(60,60,100,0.3); border:1px solid rgba(120,120,200,0.3); color:rgba(200,220,255,0.6); }
+  .timer-btn .btn-icon { font-size:22px; }
+  .timer-btn .btn-label { font-size:10px; letter-spacing:2px; }
+
+  .next-round-btn {
+    width:100%; padding:14px; border:none; border-radius:10px;
+    background:rgba(255,215,0,0.1); border:1px solid rgba(255,215,0,0.3);
+    color:var(--gold); font-family:'Bebas Neue'; font-size:18px;
+    letter-spacing:3px; cursor:pointer; transition:all 0.15s;
+    margin-bottom:8px;
+  }
+  .next-round-btn:active { transform:scale(0.98); background:rgba(255,215,0,0.2); }
+
+  .reset-match-btn {
+    width:100%; padding:14px; border:none; border-radius:10px;
+    background:rgba(200,20,20,0.1); border:1px solid rgba(200,20,20,0.3);
+    color:rgba(255,100,100,0.7); font-family:'Bebas Neue'; font-size:18px;
+    letter-spacing:3px; cursor:pointer; transition:all 0.15s;
+  }
+  .reset-match-btn:active { transform:scale(0.98); }
+
+  /* ROUND TIME PICKER */
+  .time-picker-row {
+    display:grid; grid-template-columns: repeat(4,1fr); gap:6px; margin-bottom:10px;
+  }
+  .time-pick-btn {
+    padding:10px 4px; border:1px solid var(--border); border-radius:8px;
+    background:rgba(20,40,80,0.3); color:rgba(200,220,255,0.6);
+    font-family:'Bebas Neue'; font-size:16px; letter-spacing:1px;
+    cursor:pointer; text-align:center; transition:all 0.15s;
+  }
+  .time-pick-btn:active { background:rgba(0,80,200,0.3); color:#fff; }
+
+  /* WINNER DECLARE */
+  .declare-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:8px;
+  }
+  .declare-btn {
+    padding:14px 8px; border:none; border-radius:10px;
+    font-family:'Bebas Neue'; font-size:16px; letter-spacing:1px;
+    cursor:pointer; transition:all 0.15s; text-align:center;
+  }
+  .declare-btn:active { transform:scale(0.95); }
+  .declare-blue { background:var(--blue-bg); border:1px solid rgba(0,100,255,0.4); color:var(--blue-l); }
+  .declare-red { background:var(--red-bg); border:1px solid rgba(255,20,40,0.4); color:var(--red-l); }
+
+  /* SETTINGS PANEL */
+  .settings-form { display:flex; flex-direction:column; gap:10px; }
+  .form-group { display:flex; flex-direction:column; gap:4px; }
+  .form-label { font-size:10px; letter-spacing:2px; color:var(--muted); font-weight:700; }
+  .form-input {
+    background:rgba(0,20,60,0.5); border:1px solid var(--border);
+    border-radius:8px; padding:10px 14px;
+    color:var(--text); font-family:'Rajdhani'; font-size:15px;
+    font-weight:600; outline:none;
+  }
+  .form-input:focus { border-color:rgba(80,150,255,0.5); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+  .save-settings-btn {
+    margin-top:6px; width:100%; padding:14px;
+    background:rgba(0,100,255,0.2); border:1px solid rgba(0,100,255,0.4);
+    border-radius:10px; color:var(--blue-l);
+    font-family:'Bebas Neue'; font-size:18px; letter-spacing:3px;
+    cursor:pointer; transition:all 0.15s;
+  }
+  .save-settings-btn:active { transform:scale(0.98); background:rgba(0,100,255,0.35); }
+
+  /* TOAST */
+  .toast {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:rgba(0,200,100,0.9); color:#fff;
+    padding:10px 24px; border-radius:40px;
+    font-family:'Rajdhani'; font-size:14px; font-weight:700;
+    letter-spacing:1px; opacity:0; transition:opacity 0.3s;
+    z-index:1000; pointer-events:none; white-space:nowrap;
+  }
+  .toast.show { opacity:1; }
+
+  /* FOUL RULES INFO */
+  .rules-box {
+    background:rgba(10,25,60,0.5); border:1px solid var(--border);
+    border-radius:10px; padding:14px; margin-bottom:10px;
+  }
+  .rules-title { font-size:11px; letter-spacing:2px; color:var(--gold); margin-bottom:8px; font-weight:700; }
+  .rules-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px solid rgba(80,120,200,0.1); }
+  .rules-row:last-child { border-bottom:none; }
+  .rules-key { font-size:12px; color:rgba(200,220,255,0.6); }
+  .rules-val { font-family:'Share Tech Mono'; font-size:11px; color:var(--gold); }
+
+  /* Remove score correction buttons */
+  .undo-score-row {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;
+  }
+  .undo-score-btn {
+    padding:8px; border:1px dashed rgba(150,150,150,0.3); border-radius:8px;
+    background:rgba(30,30,50,0.3); color:rgba(200,220,255,0.4);
+    font-family:'Rajdhani'; font-size:11px; font-weight:700;
+    letter-spacing:1px; cursor:pointer; transition:all 0.15s;
+    text-align:center;
+  }
+  .undo-score-btn:active { background:rgba(60,60,100,0.5); color:rgba(200,220,255,0.7); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-title">⚡ TKD CTRL</div>
+  <div class="conn-badge">
+    <div class="conn-dot" id="connDot"></div>
+    <span id="connLabel">OFFLINE</span>
+  </div>
+</div>
+
+<!-- SETUP PANEL -->
+<div class="setup-panel">
+  <div class="setup-title">📡 KONEKSI WEBSOCKET (WIFI SAMA)</div>
+  <div class="setup-ip-row">
+    <input type="text" class="ip-input" id="ipInput" placeholder="192.168.x.x" value="">
+    <button class="btn-connect" onclick="connectToServer()">CONNECT</button>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('score')">🥊 SKOR</div>
+  <div class="tab" onclick="switchTab('penalty')">⚠️ FOUL</div>
+  <div class="tab" onclick="switchTab('timer')">⏱ TIMER</div>
+  <div class="tab" onclick="switchTab('settings')">⚙️ SETING</div>
+</div>
+
+<!-- ============ TAB: SKOR ============ -->
+<div class="tab-content active" id="tab-score">
+
+  <!-- Live score display -->
+  <div class="score-header">
+    <div class="score-box blue-box">
+      <div class="score-label">🔵 BIRU</div>
+      <div class="score-big" id="dispBlue">0</div>
+      <div class="score-name" id="dispBlueName">Fighter Blue</div>
+    </div>
+    <div class="vs-mid">VS</div>
+    <div class="score-box red-box">
+      <div class="score-label">MERAH 🔴</div>
+      <div class="score-big" id="dispRed">0</div>
+      <div class="score-name" id="dispRedName">Fighter Red</div>
+    </div>
+  </div>
+
+  <!-- Timer mini display -->
+  <div class="timer-readonly">
+    <div class="timer-big" id="dispTimer">02:00</div>
+    <div class="timer-info">RONDE <span id="dispRound">1</span> / <span id="dispTotalRounds">3</span></div>
+  </div>
+
+  <!-- BLUE SCORING -->
+  <div class="section-label">🔵 SKOR BIRU</div>
+  <div class="tech-grid">
+    <button class="tech-btn blue-tech" onclick="send('addScore',{corner:'blue',technique:'body'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">👊</div>
+        <div class="tech-name">BADAN</div>
+        <div class="tech-pts">+1</div>
+        <div class="tech-sub">Tendangan Badan</div>
+      </div>
+    </button>
+    <button class="tech-btn blue-tech" onclick="send('addScore',{corner:'blue',technique:'head'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">🦵</div>
+        <div class="tech-name">KEPALA</div>
+        <div class="tech-pts">+3</div>
+        <div class="tech-sub">Tendangan Kepala</div>
+      </div>
+    </button>
+    <button class="tech-btn blue-tech" onclick="send('addScore',{corner:'blue',technique:'tech'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">🌀</div>
+        <div class="tech-name">SPIN BADAN</div>
+        <div class="tech-pts">+4</div>
+        <div class="tech-sub">Teknik Berputar</div>
+      </div>
+    </button>
+    <button class="tech-btn blue-tech" onclick="send('addScore',{corner:'blue',technique:'headSpin'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">💫</div>
+        <div class="tech-name">SPIN KEPALA</div>
+        <div class="tech-pts">+5</div>
+        <div class="tech-sub">Spin + Kepala</div>
+      </div>
+    </button>
+  </div>
+
+  <!-- BLUE UNDO -->
+  <div class="section-label">↩ KOREKSI BIRU</div>
+  <div class="undo-score-row">
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'blue',technique:'body'})">−1 Badan</button>
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'blue',technique:'head'})">−3 Kepala</button>
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'blue',technique:'tech'})">−4 Spin</button>
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'blue',technique:'headSpin'})">−5 Spin Kepala</button>
+  </div>
+
+  <!-- RED SCORING -->
+  <div class="section-label">🔴 SKOR MERAH</div>
+  <div class="tech-grid">
+    <button class="tech-btn red-tech" onclick="send('addScore',{corner:'red',technique:'body'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">👊</div>
+        <div class="tech-name">BADAN</div>
+        <div class="tech-pts">+1</div>
+        <div class="tech-sub">Tendangan Badan</div>
+      </div>
+    </button>
+    <button class="tech-btn red-tech" onclick="send('addScore',{corner:'red',technique:'head'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">🦵</div>
+        <div class="tech-name">KEPALA</div>
+        <div class="tech-pts">+3</div>
+        <div class="tech-sub">Tendangan Kepala</div>
+      </div>
+    </button>
+    <button class="tech-btn red-tech" onclick="send('addScore',{corner:'red',technique:'tech'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">🌀</div>
+        <div class="tech-name">SPIN BADAN</div>
+        <div class="tech-pts">+4</div>
+        <div class="tech-sub">Teknik Berputar</div>
+      </div>
+    </button>
+    <button class="tech-btn red-tech" onclick="send('addScore',{corner:'red',technique:'headSpin'})">
+      <div class="tech-btn-inner">
+        <div class="tech-icon">💫</div>
+        <div class="tech-name">SPIN KEPALA</div>
+        <div class="tech-pts">+5</div>
+        <div class="tech-sub">Spin + Kepala</div>
+      </div>
+    </button>
+  </div>
+
+  <!-- RED UNDO -->
+  <div class="section-label">↩ KOREKSI MERAH</div>
+  <div class="undo-score-row">
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'red',technique:'body'})">−1 Badan</button>
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'red',technique:'head'})">−3 Kepala</button>
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'red',technique:'tech'})">−4 Spin</button>
+    <button class="undo-score-btn" onclick="send('removeScore',{corner:'red',technique:'headSpin'})">−5 Spin Kepala</button>
+  </div>
+
+  <!-- RULES BOX -->
+  <div class="section-label">📋 TABEL POIN</div>
+  <div class="rules-box">
+    <div class="rules-title">SISTEM POIN WTF/WT</div>
+    <div class="rules-row"><span class="rules-key">👊 Tendangan Badan</span><span class="rules-val">+1 poin</span></div>
+    <div class="rules-row"><span class="rules-key">🦵 Tendangan Kepala</span><span class="rules-val">+3 poin</span></div>
+    <div class="rules-row"><span class="rules-key">🌀 Spin + Badan</span><span class="rules-val">+4 poin</span></div>
+    <div class="rules-row"><span class="rules-key">💫 Spin + Kepala</span><span class="rules-val">+5 poin</span></div>
+    <div class="rules-row"><span class="rules-key">⚠ Kyong-go (2x)</span><span class="rules-val">+1 lawan</span></div>
+    <div class="rules-row"><span class="rules-key">⛔ Gam-jeom</span><span class="rules-val">+1 lawan</span></div>
+  </div>
+</div>
+
+<!-- ============ TAB: FOUL/WARNING ============ -->
+<div class="tab-content" id="tab-penalty">
+
+  <div class="section-label">STATUS PERINGATAN</div>
+  <div class="warn-status">
+    <div class="warn-status-box">
+      <div class="warn-status-title">🔵 BIRU</div>
+      <div class="warn-dots-row">
+        <div class="w-sm-dot" id="bw0">G</div>
+        <div class="w-sm-dot" id="bw1">G</div>
+        <div class="w-sm-dot" id="bw2">G</div>
+        <div class="w-sm-dot" id="bw3">G</div>
+      </div>
+      <div style="margin-top:6px;font-size:10px;color:var(--muted)">Gamjeom: <span class="gamjeom-count" id="blueGJ">0</span></div>
+    </div>
+    <div class="warn-status-box">
+      <div class="warn-status-title">🔴 MERAH</div>
+      <div class="warn-dots-row">
+        <div class="w-sm-dot" id="rw0">G</div>
+        <div class="w-sm-dot" id="rw1">G</div>
+        <div class="w-sm-dot" id="rw2">G</div>
+        <div class="w-sm-dot" id="rw3">G</div>
+      </div>
+      <div style="margin-top:6px;font-size:10px;color:var(--muted)">Gamjeom: <span class="gamjeom-count" id="redGJ">0</span></div>
+    </div>
+  </div>
+
+  <!-- RULES -->
+  <div class="rules-box">
+    <div class="rules-title">⚠️ ATURAN PELANGGARAN (WTF)</div>
+    <div class="rules-row"><span class="rules-key">Kyong-go (경고)</span><span class="rules-val">Peringatan ½ poin</span></div>
+    <div class="rules-row"><span class="rules-key">2× Kyong-go</span><span class="rules-val">= 1 Gam-jeom</span></div>
+    <div class="rules-row"><span class="rules-key">Gam-jeom (감점)</span><span class="rules-val">Lawan +1 poin</span></div>
+    <div class="rules-row"><span class="rules-key">10 Gam-jeom</span><span class="rules-val">Diskualifikasi</span></div>
+  </div>
+
+  <div class="section-label">JENIS PELANGGARAN KYONG-GO</div>
+  <div class="rules-box" style="margin-bottom:14px;">
+    <div class="rules-title">⚠ PENYEBAB KYONG-GO</div>
+    <div class="rules-row"><span class="rules-key">Keluar area</span><span class="rules-val">Kyong-go</span></div>
+    <div class="rules-row"><span class="rules-key">Jatuh / Pasif</span><span class="rules-val">Kyong-go</span></div>
+    <div class="rules-row"><span class="rules-key">Pegang/dorong</span><span class="rules-val">Kyong-go</span></div>
+    <div class="rules-row"><span class="rules-key">Serang belakang</span><span class="rules-val">Gam-jeom</span></div>
+    <div class="rules-row"><span class="rules-key">Serang kepala tangan</span><span class="rules-val">Gam-jeom</span></div>
+    <div class="rules-row"><span class="rules-key">Jatuhkan lawan</span><span class="rules-val">Gam-jeom</span></div>
+    <div class="rules-row"><span class="rules-key">Tidak hormat hakim</span><span class="rules-val">Gam-jeom</span></div>
+  </div>
+
+  <div class="section-label">🔵 PERINGATAN BIRU</div>
+  <div class="warn-grid">
+    <button class="warn-btn kyonggo-blue" onclick="send('addWarning',{corner:'blue'})">
+      <div class="warn-icon">⚠️</div>
+      <div class="warn-name">KYONG-GO</div>
+      <div class="warn-sub">Peringatan Biru<br>2x = Gam-jeom</div>
+    </button>
+    <button class="warn-btn undo-blue" onclick="send('removeWarning',{corner:'blue'})">
+      <div class="warn-icon">↩️</div>
+      <div class="warn-name">BATALKAN</div>
+      <div class="warn-sub">Koreksi peringatan<br>terakhir biru</div>
+    </button>
+  </div>
+
+  <div class="section-label">🔴 PERINGATAN MERAH</div>
+  <div class="warn-grid">
+    <button class="warn-btn kyonggo-red" onclick="send('addWarning',{corner:'red'})">
+      <div class="warn-icon">⚠️</div>
+      <div class="warn-name">KYONG-GO</div>
+      <div class="warn-sub">Peringatan Merah<br>2x = Gam-jeom</div>
+    </button>
+    <button class="warn-btn undo-red" onclick="send('removeWarning',{corner:'red'})">
+      <div class="warn-icon">↩️</div>
+      <div class="warn-name">BATALKAN</div>
+      <div class="warn-sub">Koreksi peringatan<br>terakhir merah</div>
+    </button>
+  </div>
+
+  <div class="section-label">🏆 NYATAKAN PEMENANG</div>
+  <div class="declare-grid">
+    <button class="declare-btn declare-blue" onclick="declareWin('blue')">
+      🔵 BIRU MENANG
+    </button>
+    <button class="declare-btn declare-red" onclick="declareWin('red')">
+      🔴 MERAH MENANG
+    </button>
+  </div>
+
+  <div style="margin-top:8px;">
+    <select id="winMethodSelect" style="width:100%;background:rgba(0,20,60,0.5);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-family:Rajdhani;font-size:14px;font-weight:600;outline:none;">
+      <option value="KEPUTUSAN HAKIM">Keputusan Hakim</option>
+      <option value="RSC - SUPERIORITAS">RSC - Superioritas Skor</option>
+      <option value="KO - KNOCKOUT">KO - Knockout</option>
+      <option value="PTF - POIN TERTINGGI">PTF - Poin Tertinggi</option>
+      <option value="DISKUALIFIKASI">Diskualifikasi</option>
+      <option value="WALKOVER">Walkover</option>
+      <option value="WITHDRAWAL">Withdrawal</option>
+    </select>
+  </div>
+</div>
+
+<!-- ============ TAB: TIMER ============ -->
+<div class="tab-content" id="tab-timer">
+
+  <div class="timer-readonly">
+    <div class="timer-big" id="dispTimer2">02:00</div>
+    <div class="timer-info">RONDE <span id="dispRound2">1</span> — STATUS: <span id="dispTimerState">SIAP</span></div>
+  </div>
+
+  <!-- TIMER CONTROLS -->
+  <div class="section-label">KONTROL TIMER</div>
+  <div class="timer-controls">
+    <button class="timer-btn start" onclick="send('timerStart',{})">
+      <div class="btn-icon">▶</div>
+      <div class="btn-label">MULAI</div>
+    </button>
+    <button class="timer-btn stop" onclick="send('timerStop',{})">
+      <div class="btn-icon">⏸</div>
+      <div class="btn-label">JEDA</div>
+    </button>
+    <button class="timer-btn reset" onclick="send('timerReset',{})">
+      <div class="btn-icon">↺</div>
+      <div class="btn-label">RESET</div>
+    </button>
+  </div>
+
+  <div class="section-label">DURASI RONDE</div>
+  <div class="time-picker-row">
+    <button class="time-pick-btn" onclick="setRoundTime(60)">1:00</button>
+    <button class="time-pick-btn" onclick="setRoundTime(90)">1:30</button>
+    <button class="time-pick-btn" onclick="setRoundTime(120)">2:00</button>
+    <button class="time-pick-btn" onclick="setRoundTime(180)">3:00</button>
+  </div>
+
+  <div class="section-label">RONDE & PERTANDINGAN</div>
+  <button class="next-round-btn" onclick="confirmNextRound()">
+    ⏭ RONDE BERIKUTNYA
+  </button>
+  <button class="reset-match-btn" onclick="confirmReset()">
+    🔄 RESET PERTANDINGAN
+  </button>
+
+  <!-- RULES -->
+  <div class="section-label" style="margin-top:16px;">📋 FORMAT PERTANDINGAN</div>
+  <div class="rules-box">
+    <div class="rules-title">STANDAR WT (WORLD TAEKWONDO)</div>
+    <div class="rules-row"><span class="rules-key">Ronde</span><span class="rules-val">3 ronde</span></div>
+    <div class="rules-row"><span class="rules-key">Durasi tiap ronde</span><span class="rules-val">2 menit</span></div>
+    <div class="rules-row"><span class="rules-key">Istirahat antar ronde</span><span class="rules-val">1 menit</span></div>
+    <div class="rules-row"><span class="rules-key">Istirahat dalam ronde (injury)</span><span class="rules-val">Max 1 menit</span></div>
+    <div class="rules-row"><span class="rules-key">Geumseo (hakim hitung)</span><span class="rules-val">Sampai 8</span></div>
+  </div>
+</div>
+
+<!-- ============ TAB: SETTINGS ============ -->
+<div class="tab-content" id="tab-settings">
+  <div class="settings-form">
+
+    <div class="section-label">INFO PERTANDINGAN</div>
+    <div class="form-group">
+      <div class="form-label">NAMA EVENT</div>
+      <input type="text" class="form-input" id="sEventName" placeholder="Kejuaraan Taekwondo..." value="TAEKWONDO CHAMPIONSHIP">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <div class="form-label">NO. MATCH</div>
+        <input type="text" class="form-input" id="sMatchNum" placeholder="01" value="01">
+      </div>
+      <div class="form-group">
+        <div class="form-label">KELAS BERAT</div>
+        <input type="text" class="form-input" id="sWeight" placeholder="-68 KG" value="-68 KG">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <div class="form-label">KATEGORI</div>
+        <input type="text" class="form-input" id="sCategory" placeholder="Senior Putra" value="Senior Putra">
+      </div>
+      <div class="form-group">
+        <div class="form-label">HAKIM UTAMA</div>
+        <input type="text" class="form-input" id="sJudge" placeholder="Nama hakim" value="Utama">
+      </div>
+    </div>
+
+    <div class="section-label">ATLET BIRU 🔵</div>
+    <div class="form-group">
+      <div class="form-label">NAMA ATLET</div>
+      <input type="text" class="form-input" id="sBlueName" placeholder="Nama atlet biru" value="Fighter Blue">
+    </div>
+    <div class="form-group">
+      <div class="form-label">NEGARA / DAERAH</div>
+      <input type="text" class="form-input" id="sBlueCountry" placeholder="Indonesia" value="Indonesia">
+    </div>
+
+    <div class="section-label">ATLET MERAH 🔴</div>
+    <div class="form-group">
+      <div class="form-label">NAMA ATLET</div>
+      <input type="text" class="form-input" id="sRedName" placeholder="Nama atlet merah" value="Fighter Red">
+    </div>
+    <div class="form-group">
+      <div class="form-label">NEGARA / DAERAH</div>
+      <input type="text" class="form-input" id="sRedCountry" placeholder="Indonesia" value="Indonesia">
+    </div>
+
+    <button class="save-settings-btn" onclick="saveSettings()">💾 SIMPAN & KIRIM KE PAPAN SKOR</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let ws = null;
+let serverIp = '';
+let localState = {
+  blue: {score:0, warnings:0, gamjeom:0},
+  red:  {score:0, warnings:0, gamjeom:0},
+  round: 1,
+  totalRounds: 3,
+  timerSeconds: 120,
+  timerRunning: false
+};
+
+// ============================================================
+// CONNECTION
+// ============================================================
+function connectToServer() {
+  const ip = document.getElementById('ipInput').value.trim();
+  if(!ip) { showToast('Masukkan IP server!', '#FF4444'); return; }
+  serverIp = ip;
+  localStorage.setItem('tkd_server_ip', ip);
+
+  if(ws) { ws.close(); ws=null; }
+
+  try {
+    ws = new WebSocket('ws://'+ip+':8765');
+    ws.onopen = () => {
+      ws.send(JSON.stringify({type:'identify', role:'controller'}));
+      setConnected(true);
+      showToast('✅ Terhubung ke server!');
+    };
+    ws.onmessage = (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        if(msg.type === 'stateUpdate') updateLocalState(msg.state);
+        if(msg.type === 'clients') {}
+      } catch(err) {}
+    };
+    ws.onclose = () => {
+      setConnected(false);
+      showToast('❌ Koneksi terputus', '#FF4444');
+    };
+    ws.onerror = () => {
+      setConnected(false);
+    };
+  } catch(e) {
+    showToast('❌ Gagal connect', '#FF4444');
+  }
+}
+
+function setConnected(on) {
+  document.getElementById('connDot').className = 'conn-dot' + (on?' on':'');
+  document.getElementById('connLabel').textContent = on ? 'ONLINE' : 'OFFLINE';
+}
+
+// ============================================================
+// SEND
+// ============================================================
+function send(type, data) {
+  if(!ws || ws.readyState !== 1) {
+    showToast('⚠️ Tidak terhubung!', '#FF8800');
+    return;
+  }
+  ws.send(JSON.stringify({type, ...data}));
+  showToast(actionLabel(type, data));
+}
+
+function actionLabel(type, data) {
+  const corner = data.corner === 'blue' ? '🔵' : '🔴';
+  const labels = {
+    addScore: `${corner} +${{body:1,head:3,tech:4,headSpin:5}[data.technique]||0} poin`,
+    removeScore: `${corner} Koreksi skor`,
+    addWarning: `${corner} Kyong-go!`,
+    removeWarning: `${corner} Batal peringatan`,
+    timerStart: '▶ Timer mulai',
+    timerStop: '⏸ Timer jeda',
+    timerReset: '↺ Timer reset',
+    nextRound: '⏭ Ronde berikutnya',
+    resetMatch: '🔄 Match di-reset',
+    declareWinner: `${corner} Menang!`
+  };
+  return labels[type] || type;
+}
+
+// ============================================================
+// STATE UPDATE (from server)
+// ============================================================
+function updateLocalState(s) {
+  localState = s;
+  document.getElementById('dispBlue').textContent = s.blue.score;
+  document.getElementById('dispRed').textContent = s.red.score;
+
+  // Timer
+  const m = Math.floor(s.timerSeconds/60).toString().padStart(2,'0');
+  const sec = (s.timerSeconds%60).toString().padStart(2,'0');
+  const t = m+':'+sec;
+  document.getElementById('dispTimer').textContent = t;
+  document.getElementById('dispTimer2').textContent = t;
+  document.getElementById('dispRound').textContent = s.round;
+  document.getElementById('dispRound2').textContent = s.round;
+  document.getElementById('dispTotalRounds').textContent = s.totalRounds;
+  document.getElementById('dispTimerState').textContent = s.timerRunning ? 'BERJALAN' : 'JEDA';
+
+  // Warning dots
+  updateWarnDots('b', s.blue.warnings, 'bw');
+  updateWarnDots('r', s.red.warnings, 'rw');
+  document.getElementById('blueGJ').textContent = s.blue.gamjeom;
+  document.getElementById('redGJ').textContent = s.red.gamjeom;
+}
+
+function updateWarnDots(prefix, warnings, idPrefix) {
+  for(let i=0;i<4;i++) {
+    const dot = document.getElementById(idPrefix+i);
+    if(!dot) continue;
+    if(i < warnings) {
+      dot.className = (i+1)%2===0 ? 'w-sm-dot r' : 'w-sm-dot y';
+    } else {
+      dot.className = 'w-sm-dot';
+    }
+  }
+}
+
+// ============================================================
+// SPECIAL ACTIONS
+// ============================================================
+function setRoundTime(seconds) {
+  if(!ws || ws.readyState !== 1) { showToast('⚠️ Tidak terhubung!', '#FF8800'); return; }
+  ws.send(JSON.stringify({type:'setTimer', seconds}));
+  showToast(`⏱ Waktu ronde: ${seconds/60}:00`);
+}
+
+function confirmNextRound() {
+  if(confirm('Lanjut ke ronde berikutnya?')) send('nextRound', {});
+}
+
+function confirmReset() {
+  if(confirm('Reset seluruh pertandingan? Semua skor akan hilang!')) send('resetMatch', {});
+}
+
+function declareWin(corner) {
+  const method = document.getElementById('winMethodSelect').value;
+  if(!ws || ws.readyState !== 1) { showToast('⚠️ Tidak terhubung!', '#FF8800'); return; }
+  ws.send(JSON.stringify({type:'declareWinner', corner, method}));
+  showToast((corner==='blue'?'🔵':'🔴')+' MENANG! '+method);
+}
+
+function saveSettings() {
+  const settings = {
+    eventName: document.getElementById('sEventName').value,
+    matchNum: document.getElementById('sMatchNum').value,
+    category: document.getElementById('sCategory').value,
+    weight: document.getElementById('sWeight').value,
+    judge: document.getElementById('sJudge').value
+  };
+  const blue = {
+    name: document.getElementById('sBlueName').value,
+    country: document.getElementById('sBlueCountry').value
+  };
+  const red = {
+    name: document.getElementById('sRedName').value,
+    country: document.getElementById('sRedCountry').value
+  };
+
+  if(!ws || ws.readyState !== 1) { showToast('⚠️ Tidak terhubung!', '#FF8800'); return; }
+  ws.send(JSON.stringify({type:'updateSettings', settings}));
+  ws.send(JSON.stringify({type:'updateNames', blue, red}));
+
+  // Update local display
+  document.getElementById('dispBlueName').textContent = blue.name;
+  document.getElementById('dispRedName').textContent = red.name;
+  showToast('💾 Pengaturan tersimpan!');
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const tabs = ['score','penalty','timer','settings'];
+    t.className = 'tab' + (tabs[i]===name?' active':'');
+  });
+  document.querySelectorAll('.tab-content').forEach(c=>{
+    c.className = 'tab-content' + (c.id==='tab-'+name?' active':'');
+  });
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, color='#00CC66') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = color;
+  t.className = 'toast show';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(()=>t.className='toast', 2000);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+const savedIp = localStorage.getItem('tkd_server_ip');
+if(savedIp) document.getElementById('ipInput').value = savedIp;
+</script>
+</body>
+</html>
